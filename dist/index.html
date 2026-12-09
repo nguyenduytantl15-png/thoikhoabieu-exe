@@ -385,6 +385,32 @@ header .top{max-width:1480px;margin:0 auto}
 .pcn{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--board-2);color:#fff;font-size:13px}.pcard+.pcard .pcn{background:var(--accent)}
 .pcard .hint{font-size:13.5px;margin-bottom:10px}.pco{display:flex;flex-wrap:wrap;gap:6px 16px}
 .pcc label.chk,.row label.chk{display:inline-flex;gap:6px;align-items:center;font-weight:500}.pcc label.chk input,.row label.chk input{width:auto;min-width:0}
+/* Kéo thả trực quan */
+.tsw{box-shadow:inset 0 0 0 3px #2563eb !important}
+.tsw::before{content:"⇄";position:absolute;right:22px;top:2px;font-size:13px;color:#2563eb;font-weight:700}
+.ttry{outline:2px dotted #d97706;outline-offset:-4px}
+.tgtx{outline:2px dashed #7c3aed !important;outline-offset:-3px}
+.tcn.sj::after{display:none}
+.tno{cursor:not-allowed}
+.tno:not(.sj){background:repeating-linear-gradient(135deg,#fde8e8 0 6px,#fff5f5 6px 12px) !important}
+.tno.sj{opacity:.55}
+.tgt:not(.sj)::before{content:"Thả vào đây";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:12px;color:var(--ok);font-weight:600}
+.tcn{outline:3px solid #eab308 !important;outline-offset:-3px}
+.tcn::after{content:attr(data-cn);position:absolute;left:3px;bottom:2px;font-size:10.5px;line-height:1;background:#eab308;color:#422006;border-radius:4px;padding:2px 4px;font-weight:600;pointer-events:none}
+table.grid td{position:relative}
+.dleg{display:flex;flex-wrap:wrap;gap:12px;width:100%;font-size:12.5px;color:var(--muted);margin-top:4px}
+.dleg i.lg{display:inline-block;width:14px;height:14px;border-radius:4px;vertical-align:-2px;margin-right:5px;background:#fff}
+.lg.ok{background:var(--okbg) !important;box-shadow:inset 0 0 0 2px var(--ok)}.lg.sw{box-shadow:inset 0 0 0 3px #2563eb}.lg.tr{outline:2px dotted #d97706;outline-offset:-3px}
+.tch{box-shadow:inset 0 0 0 3px #2563eb !important;outline:2px dashed #2563eb;outline-offset:-6px}
+.lg.ch{box-shadow:inset 0 0 0 2px #2563eb;outline:1px dashed #2563eb;outline-offset:-4px}
+.lg.x{outline:2px dashed #7c3aed;outline-offset:-3px}
+.lg.no{background:repeating-linear-gradient(135deg,#fde8e8 0 4px,#fff5f5 4px 8px) !important;box-shadow:inset 0 0 0 1px #f3b4b4}.lg.cn{box-shadow:inset 0 0 0 3px #eab308}
+@media print{.tcn::after,.tsw::before,.tgt::before{display:none}}
+.expnew{order:99;margin-left:auto;background:#15803d;color:#fff;border:0;border-radius:10px;padding:8px 14px;font-weight:600;cursor:pointer}
+.expnew.dirty{background:#c2410c;animation:xpulse 2s ease-in-out 3}
+.expnew .xbadge{background:#fff;color:#c2410c;border-radius:999px;padding:1px 8px;font-size:11.5px;margin-left:6px}
+.expnew .xok{opacity:.85;font-weight:400;font-size:12px;margin-left:6px}
+@keyframes xpulse{50%{box-shadow:0 0 0 6px rgba(194,65,12,.25)}}
 @media print{body{background:#fff}.panel{box-shadow:none}}
 </style>
 </head>
@@ -502,7 +528,7 @@ const TKB = (function(){
     M.brkHard=S.brkMode==='hard';M.tGapHard=S.tGapMode!=='soft';   // tiết trống GV/buổi: mặc định bắt buộc
     /* Chỉ những môn trong danh sách mới tránh tiết đôi vắt qua giờ ra chơi (mặc định: Ngữ văn); môn khác xếp bình thường */
     {const lst=(S.brkSubj==null?'Ngữ văn':String(S.brkSubj)).split(/[,;]/).map(x=>noDauE(x)).filter(Boolean);M.subjects.forEach(m=>{m.brkAvoid=lst.includes(noDauE(m.name));});}
-    M.brkTravel=S.brkTravel!=='off';M.siteStrict=S.siteStrict!=='off';M.repDayW=S.repDayLoose?5:null;M.relaxSite=false;M.moveW=150;M.lone1On=S.lone1!=='off';   // cho GV chạy điểm trường trong giờ ra chơi (hạn chế)
+    M.brkTravel=S.brkTravel!=='off';M.siteStrict=S.siteStrict!=='off';M.repDayW=S.repDayLoose?5:null;M.relaxSite=false;M.moveW=150;M.scope=S.scope||'all';M.cnMode=S.cnMode==='off'?'off':'req';M.lone1On=S.lone1!=='off';   // cho GV chạy điểm trường trong giờ ra chơi (hạn chế)
     M.repMode=repModeOf(S);M.sesOnce=M.repMode!=='off';M.excPref=S.excPref==='pm'?'pm':'adj';   // ngoại lệ khi hết cách: 'adj' = 2 tiết liền trong buổi, 'pm' = học trái buổi
     M.compact=S.compact==null?1:+S.compact;
     M.heavyMax=Math.max(0,+S.heavyMax||0);
@@ -804,8 +830,43 @@ const TKB = (function(){
       }
       if(!gain)break;}
   }
+  /* Phạm vi xếp: 'all' cả 2 buổi; 'sub' chỉ buổi phụ (trái buổi), giữ nguyên buổi chính; 'main' ngược lại.
+     Buổi phụ chỉ có ở lớp 2 buổi đã đặt buổi chính. Tiết nằm ngoài phạm vi được ghim tạm trong lúc xếp, xong thì trả lại. */
+  function inSub(M,c,st){const cl=M.classes[c];return !!cl.pmOnly&&(Math.floor(st/M.P)&1)===cl.sub;}
+  function scopeInfo(M,sc){sc=sc||M.scope;const r={free:0,fixed:0,un:0};if(!sc||sc==='all')return r;const want=sc==='sub';
+    for(const u of M.units){const p=M.pos[u.id];if(p>=0){if(inSub(M,u.c,p)===want)r.free++;else r.fixed++;}else if((u.candsAll||u.cands).some(st=>inSub(M,u.c,st)===want))r.free++;else r.un++;}return r;}
+  /* GVCN ngày chào cờ/SHL: mỗi tiết GVCN dự (khóa có GVCN) → khoảng cách tới tiết dạy gần nhất của GVCN trong buổi đó (99 = buổi đó không dạy tiết nào) */
+  function cnList(M){const out=[],P=M.P;M.teachers.forEach((t,ti)=>t.fixed.forEach((lb,sl)=>{const ds=Math.floor(sl/P),q=sl%P;let d=99;for(let p=0;p<M.per[ds&1];p++)if(M.tg[ti*M.NS+ds*P+p]>=0)d=Math.min(d,Math.abs(p-q));out.push({t:ti,sl,ds,q,d,lb});}));return out;}
+  /* Đặt u vào đúng ô st: ô trống thì đặt, có tiết cùng lớp cùng độ dài thì đổi chỗ */
+  function moveTo(M,u,st){const old=M.pos[u.id],U=M.units;if(old===st||old<0)return false;remove(M,u);if(feasible(M,u,st)){place(M,u,st);return true;}
+    const v=M.cg[u.c*M.NS+st];if(v>=0){const w=U[v];if(!w.pinned&&w.len===u.len&&M.pos[w.id]===st&&w.cands.includes(old)){remove(M,w);if(feasible(M,u,st)){place(M,u,st);if(feasible(M,w,old)){place(M,w,old);return true;}remove(M,u);}place(M,w,st);}}
+    place(M,u,old);return false;}
+  /* Pha riêng: GVCN chưa có tiết dạy buổi chào cờ/SHL (hoặc chỉ cách 1 tiết) → kéo 1 tiết của GVCN vào sát tiết đó; chỉ nhận khi điểm phạt giảm */
+  function cnPass(M,ms){if(M.cnMode!=='req')return;const now=()=>(typeof performance!=='undefined'?performance.now():Date.now()),end=now()+ms,P=M.P,U=M.units;let cur=score(M);
+    const sh=a=>{for(let k=a.length-1;k>0;k--){const j=Math.floor(Math.random()*(k+1));[a[k],a[j]]=[a[j],a[k]];}return a;};
+    for(let round=0;round<4&&now()<end;round++){let gain=false;const list=sh(cnList(M).filter(o=>o.d>1));
+      for(const o of list){if(now()>end)break;if(cnList(M).find(x=>x.t===o.t&&x.sl===o.sl).d<=1)continue;const per=M.per[o.ds&1],tg=[o.q-1,o.q+1].filter(p=>p>=0&&p<per);
+        if(o.d===99)for(let p=0;p<per;p++)if(p!==o.q&&!tg.includes(p))tg.push(p);
+        const mine=sh(U.filter(u=>u.t===o.t&&!u.pinned&&M.pos[u.id]>=0));let done=false;
+        for(const p of tg){if(done)break;for(const u of mine){if(done)break;for(let k=0;k<u.len&&!done;k++){const st=o.ds*P+p-k;if(p-k<0||p-k+u.len>per||!u.cands.includes(st))continue;
+          const save=M.pos.slice();if(moveTo(M,u,st)&&U.every(x=>M.pos[x.id]>=0||save[x.id]<0)){const sc=score(M);if(sc<cur-1e-9){cur=sc;done=gain=true;break;}}restore(M,save);}}}
+        /* đẩy tiết đang chiếm ô đích ra rồi xếp lại chúng (giữ yên tiết vừa kéo vào) */
+        for(const p of tg){if(done||now()>end)break;for(const u of mine){if(done)break;for(let k=0;k<u.len&&!done;k++){const st=o.ds*P+p-k;if(p-k<0||p-k+u.len>per||!u.cands.includes(st))continue;
+          for(let tr=0;tr<2&&!done;tr++){const save=M.pos.slice();remove(M,u);const cs=conflicts(M,u,st);if(!cs||!cs.size){restore(M,save);continue;}
+            for(const v of cs)remove(M,U[v]);if(!feasible(M,u,st)){restore(M,save);continue;}place(M,u,st);const pn=u.pinned;u.pinned=true;repair(M,[...cs],cs.size*120);u.pinned=pn;
+            if(U.every(x=>M.pos[x.id]>=0||save[x.id]<0)){const sc=score(M);if(sc<cur-1e-9){cur=sc;done=gain=true;break;}}restore(M,save);}}}}
+        if(!done&&o.d===99)for(const u of mine){if(done||now()>end)break;for(let k=0;k<3;k++){const save=M.pos.slice();if(moveInto(M,u,o.ds)&&U.every(x=>M.pos[x.id]>=0||save[x.id]<0)){const sc=score(M);if(sc<cur-1e-9){cur=sc;done=gain=true;break;}}restore(M,save);}}}
+      if(!gain)break;}}
+  function scopeOn(M){const sc=M.scope;if(!sc||sc==='all'||M._sc)return false;M._sc=true;const want=sc==='sub';
+    for(const u of M.units){const ok=st=>inSub(M,u.c,st)===want,p=M.pos[u.id];u._o=[u.pinned,u.cands,u.candsStrict,u.candsWide,u.candsAll];
+      if(p>=0&&!ok(p)){u.pinned=true;u.scPin=true;continue;}
+      const f=a=>a&&a.filter(ok);u.cands=f(u.cands);u.candsStrict=f(u.candsStrict);u.candsWide=f(u.candsWide);u.candsAll=f(u.candsAll);
+      if(p<0&&!u.cands.length&&!(u.candsAll&&u.candsAll.length)){u.pinned=true;u.scPin=true;}}
+    return true;}
+  function scopeOff(M){if(!M._sc)return;M._sc=false;for(const u of M.units){if(!u._o)continue;[u.pinned,u.cands,u.candsStrict,u.candsWide,u.candsAll]=u._o;delete u._o;delete u.scPin;}}
   function solve(M,opts,onProg,onDone){
-    opts=opts||{};M.relaxSite=false;if(opts.fresh){const prev=M.pos.slice();reset(M);for(const u of M.units)if(u.pinned&&prev[u.id]>=0&&feasible(M,u,prev[u.id]))place(M,u,prev[u.id]);}
+    if(scopeOn(M)){const od=onDone;onDone=st=>{scopeOff(M);if(od)od(st);};}
+    opts=opts||{};M.relaxSite=false;if(opts.fresh){const prev=M.pos.slice();reset(M);for(const u of M.units)if(u.pinned&&prev[u.id]>=0&&(u.scPin||feasible(M,u,prev[u.id])))place(M,u,prev[u.id]);}
     M.units.forEach(u=>{if(u.candsStrict&&(opts.fresh||M.pos[u.id]<0||!u.candsStrict.includes(M.pos[u.id])&&!(u.candsWide&&u.candsWide.includes(M.pos[u.id]))))u.cands=u.candsStrict;if(u.candsWide&&M.pos[u.id]>=0&&!u.candsStrict.includes(M.pos[u.id]))u.cands=u.candsWide;});let relaxed=0;if(opts.fresh)M.units.forEach(u=>{u.sesFree=false;});
     const U=M.units,nU=U.length,failed=new Set();
     const queue=U.filter(u=>M.pos[u.id]<0).sort((a,b)=>(a.cands.length/a.len)-(b.cands.length/b.len)||b.len-a.len).map(u=>u.id);
@@ -844,7 +905,7 @@ const TKB = (function(){
             if(kind==='adj'&&M.sesOnce){const tm=new Set(un.map(u=>u.t+'|'+u.m));U.forEach(u=>{if(tm.has(u.t+'|'+u.m))u.sesFree=true;});did=true;}   /* cho cả GV–môn đó được ghép 2 tiết liền */}
           if(did){failed.clear();queue.length=0;U.forEach(u=>{if(M.pos[u.id]<0)queue.push(u.id);});best=Infinity;bestPos=null;it=0;snap();setTimeout(step,0);return;}}
         improve(M,6);
-        if(M.compact>0&&opts.lns!==false)compactPhase(M,{ms:opts.ms||(M.compact>=2?Math.min(90000,25000+nU*95):Math.min(6000,2000+nU*4))},onProg,onDone);else{fixGaps(M,3000);if(onDone)onDone(stats(M));}}
+        if(M.compact>0&&opts.lns!==false)compactPhase(M,{ms:opts.ms||(M.compact>=2?Math.min(90000,25000+nU*95):Math.min(6000,2000+nU*4))},onProg,onDone);else{fixGaps(M,3000);cnPass(M,5000);if(onDone)onDone(stats(M));}}
     }
     step();
   }
@@ -876,7 +937,7 @@ const TKB = (function(){
     for(const x of grpState(M))s+=x.ok==='ses'?0:x.ok==='slot'?300:600;   // tổ chuyên môn nghỉ chung   // GVCN chỉ đến dự chào cờ/SHL rồi về
     /* lớp có buổi chính/phụ: buổi chính còn ô trống */
     M.classes.forEach((c,ci)=>{if(!(c.ses==='SC'&&c.pmOnly))return;const s0=c.sub===1?0:1;for(let d=0;d<M.D;d++)for(let p=0;p<M.per[s0];p++){const sl=(d*2+s0)*M.P+p;if(M.cg[ci*M.NS+sl]<0&&!M.lock[ci].has(sl)&&!c.off.has(sl))s+=3000;}});   // gần như bắt buộc lấp đầy buổi chính
-    for(const o of goMis(M))s+=o.ab.length*o.w;   // nhóm GV đi cùng buổi: mỗi người vắng ở buổi người kia có mặt
+    for(const o of goMis(M))s+=o.ab.length*o.w; if(M.cnMode==='req')for(const o of cnList(M))s+=o.d===99?12000:o.d>1?150:0; // GVCN không dạy buổi chào cờ/SHL: gần như bắt buộc   // nhóm GV đi cùng buổi: mỗi người vắng ở buổi người kia có mặt
     if(M.goGroups)for(const g of M.goGroups)for(let d=0;d<M.D;d++){let pr=0;for(const ti of g.mem)if(M.tSess[ti*M.D2+d*2]+M.tSess[ti*M.D2+d*2+1]>0||M.teachers[ti].gvSes.has(d*2)||M.teachers[ti].gvSes.has(d*2+1))pr++;if(pr&&pr<g.mem.length)s+=(g.mem.length-pr)*g.w*0.5;}   // không cùng buổi được thì cố cùng ngày
     return s;}
   /* Nhóm GV đi cùng buổi: các buổi có người trong nhóm có mặt mà người khác vắng */
@@ -950,6 +1011,7 @@ const TKB = (function(){
     M.ban={t:ti,d:bd};const r=moveOut(M,ti,ids,x=>(x>>1)===bd);M.ban=null;return r;}
   /* Giai đoạn dồn lịch GV: gỡ toàn bộ tiết của một GV (và một lớp của GV đó) rồi xếp lại; giữ nếu điểm tốt hơn hoặc bằng */
   function compactPhase(M,opts,onProg,onDone){
+    if(scopeOn(M)){const od=onDone;onDone=st=>{scopeOff(M);if(od)od(st);};}
     const now=()=>(typeof performance!=='undefined'?performance.now():Date.now());
     const end=now()+(opts.ms||4000);let cur=score(M),best=cur,bestPos=M.pos.slice(),it=0,acc=0;
     const load=M.teachers.map((t,ti)=>M.units.reduce((x,u)=>x+(u.t===ti?u.len:0),0));
@@ -1012,8 +1074,8 @@ const TKB = (function(){
             if(bd<0)return;M.dayBan.set(o.t,bd);const ids=M.units.filter(u=>u.t===o.t&&M.pos[u.id]>=0&&(Math.floor(M.pos[u.id]/M.P)>>1)===bd).map(u=>u.id);
             if(ids.some(id=>M.units[id].pinned)){M.dayBan.delete(o.t);return;}moveOut(M,o.t,ids,x=>(x>>1)===bd);});
           const left=M.units.filter(u=>M.pos[u.id]<0).map(u=>u.id);if(left.length)repair(M,left,left.length*200);
-          compactPhase(M,{ms:opts.offMs||35000,noOff:true},onProg,()=>{M.dayBan=null;if(score(M)>sc0)restore(M,save);fixGaps(M,5000);if(onDone)onDone(stats(M));});return;}
-        fixGaps(M,5000);if(onDone)onDone(stats(M));}}
+          compactPhase(M,{ms:opts.offMs||35000,noOff:true},onProg,()=>{M.dayBan=null;if(score(M)>sc0)restore(M,save);fixGaps(M,5000);cnPass(M,8000);if(onDone)onDone(stats(M));});return;}
+        fixGaps(M,5000);cnPass(M,8000);if(onDone)onDone(stats(M));}}
     step();}
   /* Lượt cuối: GV còn thiếu ngày nghỉ → thử nhiều lần "cho nghỉ một ngày", chỉ nhận khi điểm phạt giảm */
   function dayOffPass(M,ms){const now=()=>(typeof performance!=='undefined'?performance.now():Date.now()),end=now()+ms;let cur=score(M);
@@ -1085,7 +1147,8 @@ const TKB = (function(){
       if(!gain)break;}
     return [...pmGaps(M),...classGaps(M)].length;}
   /* Xếp một tiết (CX): chọn ô tốt nhất; nếu kín thì đẩy ít tiết nhất ra */
-  function placeOne(M,u){
+  function placeOne(M,u){const own=scopeOn(M);try{return placeOne0(M,u);}finally{if(own)scopeOff(M);}}
+  function placeOne0(M,u){
     let bs=-1,bc=Infinity;
     for(const st of u.cands)if(feasible(M,u,st)){const c=soft(M,u,st);if(c<bc){bc=c;bs=st;}}
     if(bs>=0){place(M,u,bs);return{ok:true,kicked:[]};}
@@ -1158,7 +1221,7 @@ const TKB = (function(){
     for(const u of M.units){if(M.pos[u.id]>=0)placed++;else un.push(u.id);}
     for(let i=0;i<M.csd.length;i++)if(M.csd[i]>1&&!M.subjects[Math.floor(i/M.D)%M.nM].allow)rep+=M.csd[i]-1;
     const mv=moves(M);let sesOver=0;M.teachers.forEach((t,i)=>{if(t.maxSes&&M.tSessN[i]>t.maxSes)sesOver++;});
-    return{siteBad:siteBad(M),total:M.units.length,placed,unplaced:un,repeats:rep,movesIn:mv.inS,movesDay:mv.day,movesBy:mv.by,sesOver,pmGaps:pmGaps(M),gaps:classGaps(M),prefHit:prefHit(M),tGap:tGaps(M),heavy:heavyOver(M),subSoft:subSoftHit(M),brkHit:brkHits(M),subSes:subSes(M),gvLone:gvLone(M),mainEmpty:mainEmpty(M),grp:grpState(M),heavyRuns:heavyRuns(M),link51:link51(M),lone1:lone1(M),brkRuns:brkRuns(M),rflex:rflexOut(M),sesRep:sesRepList(M),repMode:M.repMode,pairHit:pairHits(M),goMis:goMis(M),offV:offViol(M),daysOf:M.teachers.map((t,ti)=>daysUsed(M,ti))};
+    return{siteBad:siteBad(M),total:M.units.length,placed,unplaced:un,repeats:rep,movesIn:mv.inS,movesDay:mv.day,movesBy:mv.by,sesOver,pmGaps:pmGaps(M),gaps:classGaps(M),prefHit:prefHit(M),tGap:tGaps(M),heavy:heavyOver(M),subSoft:subSoftHit(M),brkHit:brkHits(M),subSes:subSes(M),gvLone:gvLone(M),mainEmpty:mainEmpty(M),grp:grpState(M),heavyRuns:heavyRuns(M),link51:link51(M),lone1:lone1(M),brkRuns:brkRuns(M),rflex:rflexOut(M),sesRep:sesRepList(M),repMode:M.repMode,pairHit:pairHits(M),goMis:goMis(M),cn:cnList(M),cnMode:M.cnMode,offV:offViol(M),daysOf:M.teachers.map((t,ti)=>daysUsed(M,ti))};
   }
   /* Đếm số lần GV đổi điểm trường: trong cùng buổi (inS) và giữa sáng–chiều (day) */
   function moves(M){
@@ -1315,7 +1378,7 @@ const TKB = (function(){
     S.subRule={S:{no:'5',soft:'1'},C:{no:'1',soft:'5'},exempt:'GDTC'};
     return S;
   }
-  return{setStop,goMis,goPass,solveMulti,DAYS,SES,TYNAME,sesList,pairKey,moves,daysUsed,freeSes,fixGaps,placeOne,score,compactPhase,normSes,build,reset,place,remove,feasible,solve,stats,why,precheck,exportPos,slot2key,targets,demo};
+  return{setStop,goMis,goPass,cnList,cnPass,scopeInfo,scopeOn,scopeOff,inSub,solveMulti,DAYS,SES,TYNAME,sesList,pairKey,moves,daysUsed,freeSes,fixGaps,placeOne,score,compactPhase,normSes,build,reset,place,remove,feasible,solve,stats,why,precheck,exportPos,slot2key,targets,demo};
 })();
 if(typeof module!=='undefined')module.exports=TKB;
 </script>
@@ -1417,7 +1480,7 @@ function pSetup(){
 <p class="hint" style="margin-top:10px">Muốn thử trước? Bấm "Dữ liệu mẫu" ở góc trên (44 lớp, 3 điểm trường).</p></section>
 <section class="panel"><h2>Khung giờ học</h2><p class="hint">Các con số chính của cả tuần nằm ở các ô lớn. Quy định chi tiết chia theo từng nhóm bên dưới.</p><div class="ktiles"><label class="kt kday"><span class="kl">Số ngày học</span><select data-f="days">${[5,6,7].map(n=>`<option value="${n}" ${S.days==n?'selected':''}>${n} ngày</option>`).join('')}</select><span class="ku">mỗi tuần</span></label><label class="kt kam"><span class="kl">Số tiết buổi sáng</span><input type="number" min="0" max="6" data-f="per0" value="${S.per[0]}"><span class="ku">tiết</span></label><label class="kt kam"><span class="kl">Ra chơi sáng sau tiết</span><input type="number" min="0" max="5" data-f="brk0" value="${(S.brk||[0,0])[0]}" title="0 = không xét"><span class="ku">0 = không xét</span></label><label class="kt kpm"><span class="kl">Số tiết buổi chiều</span><input type="number" min="0" max="6" data-f="per1" value="${S.per[1]}"><span class="ku">tiết</span></label><label class="kt kpm"><span class="kl">Ra chơi chiều sau tiết</span><input type="number" min="0" max="5" data-f="brk1" value="${(S.brk||[0,0])[1]}" title="0 = không xét"><span class="ku">0 = không xét</span></label><label class="kt kgv"><span class="kl">GV dạy tối đa</span><input type="number" min="1" max="6" data-f="defMax" value="${S.defMax}"><span class="ku">tiết / buổi</span></label><label class="kt kgv" title="Số tiết GV phải ngồi chờ giữa các tiết dạy trong một buổi (1 = không có kiểu dạy tiết 1, 3, 5)"><span class="kl">GV trống tối đa</span><input type="number" min="0" max="4" data-f="tGapMax" value="${S.tGapMax==null?1:S.tGapMax}" title="Số tiết GV phải ngồi chờ giữa các tiết dạy trong một buổi"><span class="ku">tiết / buổi</span></label></div>
 ${(()=>{const row=(s,nm)=>{const n=+S.per[s]||0,b=+((S.brk||[0,0])[s])||0;if(!n)return `<div class="dsrow"><span class="dsn ${s?'pm':'am'}">${nm}</span><i class="dsoff">Không học</i></div>`;let h='';for(let p=1;p<=n;p++){h+=`<span class="dsp ${s?'pm':'am'}">Tiết ${p}</span>`;if(b&&p===b&&p<n)h+='<span class="dsb">Ra chơi</span>';}return `<div class="dsrow"><span class="dsn ${s?'pm':'am'}">${nm}</span>${h}</div>`;};return `<div class="dstrip"><div class="dshd">Hình dung một ngày học · ${S.days} ngày/tuần</div>${row(0,'Sáng')}${row(1,'Chiều')}</div>`;})()}
-<div class="kgrid"><div class="kg g1"><div class="kgh"><span class="kgi">1</span>Giáo viên: ngày nghỉ, dồn lịch</div><div class="kgb"><label>Mỗi GV được nghỉ ít nhất<select data-f="minOff">${[['0','Không xét'],['1','1 ngày/tuần'],['2','2 ngày/tuần']].map(([v,l])=>`<option value="${v}" ${String(S.minOff||0)===v?'selected':''}>${l}</option>`).join('')}</select></label><label title="Khi GV không thể nghỉ trọn 1 ngày (quá nhiều tiết, lịch kín) thì ít nhất cũng được nghỉ số buổi này trong tuần">Không nghỉ được ngày thì nghỉ ít nhất<select data-f="offSesFb">${[['0','Không xét'],['1','1 buổi/tuần'],['2','2 buổi/tuần'],['3','3 buổi/tuần'],['4','4 buổi/tuần']].map(([v,l])=>`<option value="${v}" ${String(S.offSesFb==null?2:S.offSesFb)===v?'selected':''}>${l}</option>`).join('')}</select></label><label>Dồn lịch giáo viên<select data-f="compact">${[['0','Bình thường'],['1','Dồn vừa'],['2','Dồn tối đa (lâu hơn)']].map(([v,l])=>`<option value="${v}" ${String(S.compact==null?2:S.compact)===v?'selected':''}>${l}</option>`).join('')}</select></label><label title="Bắt buộc: GV không phải ngồi chờ quá số tiết ở ô GV trống tối đa phía trên. Hạn chế: chỉ cố tránh">Mức áp dụng tiết trống tối đa<select data-f="tGapMode">${[['hard','Bắt buộc'],['soft','Hạn chế']].map(([v,l])=>`<option value="${v}" ${(S.tGapMode==='soft'?'soft':'hard')===v?'selected':''}>${l}</option>`).join('')}</select></label><label title="Buổi GVCN đến dự chào cờ/SHL không tính">GV dạy 1 tiết/buổi rồi về<select data-f="lone1">${[['soft','Hạn chế tối đa'],['off','Không xét']].map(([v,l])=>`<option value="${v}" ${(S.lone1==='off'?'off':'soft')===v?'selected':''}>${l}</option>`).join('')}</select></label><label title="GV dạy tiết cuối buổi sáng rồi dạy ngay tiết đầu buổi chiều cùng ngày (không kịp nghỉ trưa)">GV dạy tiết cuối sáng + tiết đầu chiều<select data-f="link51">${[['hard','Không cho phép'],['soft','Hạn chế tối đa'],['off','Không xét']].map(([v,l])=>`<option value="${v}" ${(S.link51==='soft'||S.link51==='off'?S.link51:(S.noLink51===false&&!S.link51?'off':'hard'))===v?'selected':''}>${l}</option>`).join('')}</select></label></div></div><div class="kg g2"><div class="kgh"><span class="kgi">2</span>Điểm trường và di chuyển</div><div class="kgb"><label>GV dạy 2 điểm trường trong cùng buổi${travelSel('data-f="travelDef"',S.travelDef,false)}</label><label title="Kiểu Vĩnh Thành – Chính – Vĩnh Thành trong cùng buổi, hoặc dạy kín cả buổi mà vẫn phải chạy sang điểm khác (kể cả chạy trong giờ ra chơi)">GV đổi điểm trường trong buổi<select data-f="siteStrict">${[['on','Tối đa 1 lần, không đổi khi dạy kín buổi'],['off','Không giới hạn']].map(([v,l])=>`<option value="${v}" ${(S.siteStrict==='off'?'off':'on')===v?'selected':''}>${l}</option>`).join('')}</select></label><label title="Cần khai 'Ra chơi sau tiết' ở trên. Chạy qua giờ ra chơi được tính như 1 tiết trống để di chuyển">GV chạy điểm trong giờ ra chơi<select data-f="brkTravel">${[['soft','Cho phép, hạn chế tối đa'],['off','Không cho phép']].map(([v,l])=>`<option value="${v}" ${(S.brkTravel==='off'?'off':'soft')===v?'selected':''}>${l}</option>`).join('')}</select></label><label>Thời gian di chuyển khi dạy trường khác (tiết)<input type="number" min="0" max="3" data-f="extGap" value="${S.extGap==null?1:S.extGap}"></label></div></div><div class="kg g3"><div class="kgh"><span class="kgi">3</span>Lớp và môn học</div><div class="kgb"><label>Tối đa môn nặng/ngày của lớp<input type="number" min="0" max="8" placeholder="không xét" data-f="heavyMax" value="${S.heavyMax||''}" title="Đánh dấu môn nặng ở bảng Môn học"></label><label title="Tính theo số MÔN nặng học liền nhau trong buổi. Ví dụ 2: Toán + Văn + Anh liền nhau là không nên; 2 tiết Toán + 2 tiết Văn vẫn được (2 môn). 0 = không xét">Tối đa môn nặng học liền nhau<input type="number" min="0" max="5" data-f="heavyRunM" value="${S.heavyRunM==null||S.heavyRunM===''?2:S.heavyRunM}"></label><label title="Tiết đôi tính là 1 lần. Môn nào cần học 2 lần/ngày thì ghi riêng 'Tối đa lần/ngày' ở trang Môn học">Một môn học nhiều lần (trừ tiết đôi)<select data-f="repMode">${[['ses','Không cùng buổi (cùng ngày khác buổi được, cố tránh)'],['day','Không cùng ngày'],['off','Không xét']].map(([v,l])=>`<option value="${v}" ${(S.repMode==='day'||S.repMode==='off'?S.repMode:'ses')===v?'selected':''}>${l}</option>`).join('')}</select></label><label title="Chỉ dùng khi không còn cách xếp nào khác">Hết cách thì cho ngoại lệ<select data-f="excPref">${[['adj','Ưu tiên học 2 tiết liền trong buổi'],['pm','Ưu tiên chuyển sang trái buổi']].map(([v,l])=>`<option value="${v}" ${(S.excPref==='pm'?'pm':'adj')===v?'selected':''}>${l}</option>`).join('')}</select></label></div></div><div class="kg g4"><div class="kgh"><span class="kgi">4</span>Tiết đôi và giờ ra chơi</div><div class="kgb"><label title="Ví dụ ra chơi sau tiết 2: tiết đôi 2–3 bị chia bởi giờ ra chơi">Tiết đôi qua giờ ra chơi<select data-f="brkMode">${[['soft','Hạn chế (hết cách vẫn xếp)'],['hard','Không cho phép']].map(([v,l])=>`<option value="${v}" ${(S.brkMode==='hard'?'hard':'soft')===v?'selected':''}>${l}</option>`).join('')}</select></label><label title="Chỉ các môn này mới tránh tiết đôi vắt qua giờ ra chơi; môn khác xếp tiết đôi bình thường. Cách nhau dấu phẩy">Môn tránh tiết đôi qua ra chơi<input data-f="brkSubj" value="${esc(S.brkSubj==null?'Ngữ văn':S.brkSubj)}" placeholder="vd Ngữ văn" style="width:170px"></label></div></div><div class="kg g5"><div class="kgh"><span class="kgi">5</span>Cách xếp</div><p class="kgn">Xếp nhiều phương án lâu hơn nhưng kết quả ổn định hơn.</p><div class="kgb"><label title="Mỗi lần xếp cho ra một phương án khác nhau. Xếp nhiều phương án rồi giữ phương án tốt nhất (ít buổi 1 tiết, đủ ngày nghỉ, ít chạy điểm…) cho kết quả ổn định hơn là kéo dài thời gian một lần xếp">Số phương án thử khi xếp mới<select data-f="tries">${[['1','1 (khoảng 2 phút)'],['2','2 (khoảng 4 phút)'],['3','3 (khoảng 6 phút)'],['5','5 (khoảng 10 phút)']].map(([v,l])=>`<option value="${v}" ${String(S.tries||3)===v?'selected':''}>${l}</option>`).join('')}</select></label><label>Thời gian tối ưu sau khi xếp<select data-f="optSec">${[['0','Tự động'],['10','10 giây'],['30','30 giây'],['60','1 phút'],['120','2 phút'],['300','5 phút']].map(([v,l])=>`<option value="${v}" ${String(S.optSec||0)===v?'selected':''}>${l}</option>`).join('')}</select></label></div></div></div></section>
+<div class="kgrid"><div class="kg g1"><div class="kgh"><span class="kgi">1</span>Giáo viên: ngày nghỉ, dồn lịch</div><div class="kgb"><label>Mỗi GV được nghỉ ít nhất<select data-f="minOff">${[['0','Không xét'],['1','1 ngày/tuần'],['2','2 ngày/tuần']].map(([v,l])=>`<option value="${v}" ${String(S.minOff||0)===v?'selected':''}>${l}</option>`).join('')}</select></label><label title="Khi GV không thể nghỉ trọn 1 ngày (quá nhiều tiết, lịch kín) thì ít nhất cũng được nghỉ số buổi này trong tuần">Không nghỉ được ngày thì nghỉ ít nhất<select data-f="offSesFb">${[['0','Không xét'],['1','1 buổi/tuần'],['2','2 buổi/tuần'],['3','3 buổi/tuần'],['4','4 buổi/tuần']].map(([v,l])=>`<option value="${v}" ${String(S.offSesFb==null?2:S.offSesFb)===v?'selected':''}>${l}</option>`).join('')}</select></label><label>Dồn lịch giáo viên<select data-f="compact">${[['0','Bình thường'],['1','Dồn vừa'],['2','Dồn tối đa (lâu hơn)']].map(([v,l])=>`<option value="${v}" ${String(S.compact==null?2:S.compact)===v?'selected':''}>${l}</option>`).join('')}</select></label><label title="Bắt buộc: GV không phải ngồi chờ quá số tiết ở ô GV trống tối đa phía trên. Hạn chế: chỉ cố tránh">Mức áp dụng tiết trống tối đa<select data-f="tGapMode">${[['hard','Bắt buộc'],['soft','Hạn chế']].map(([v,l])=>`<option value="${v}" ${(S.tGapMode==='soft'?'soft':'hard')===v?'selected':''}>${l}</option>`).join('')}</select></label><label title="Buổi GVCN đến dự chào cờ/SHL không tính">GV dạy 1 tiết/buổi rồi về<select data-f="lone1">${[['soft','Hạn chế tối đa'],['off','Không xét']].map(([v,l])=>`<option value="${v}" ${(S.lone1==='off'?'off':'soft')===v?'selected':''}>${l}</option>`).join('')}</select></label><label title="Buổi có chào cờ/sinh hoạt lớp: GVCN phải có ít nhất 1 tiết dạy trong buổi đó (sát tiết chào cờ/SHL hoặc cách 1 tiết), phần mềm ưu tiên xếp sát tiết">GVCN ngày chào cờ, SHL<select data-f="cnMode">${[['req','Phải có tiết dạy, ưu tiên sát tiết'],['off','Không yêu cầu']].map(([v,l])=>`<option value="${v}" ${(S.cnMode==='off'?'off':'req')===v?'selected':''}>${l}</option>`).join('')}</select></label><label title="GV dạy tiết cuối buổi sáng rồi dạy ngay tiết đầu buổi chiều cùng ngày (không kịp nghỉ trưa)">GV dạy tiết cuối sáng + tiết đầu chiều<select data-f="link51">${[['hard','Không cho phép'],['soft','Hạn chế tối đa'],['off','Không xét']].map(([v,l])=>`<option value="${v}" ${(S.link51==='soft'||S.link51==='off'?S.link51:(S.noLink51===false&&!S.link51?'off':'hard'))===v?'selected':''}>${l}</option>`).join('')}</select></label></div></div><div class="kg g2"><div class="kgh"><span class="kgi">2</span>Điểm trường và di chuyển</div><div class="kgb"><label>GV dạy 2 điểm trường trong cùng buổi${travelSel('data-f="travelDef"',S.travelDef,false)}</label><label title="Kiểu Vĩnh Thành – Chính – Vĩnh Thành trong cùng buổi, hoặc dạy kín cả buổi mà vẫn phải chạy sang điểm khác (kể cả chạy trong giờ ra chơi)">GV đổi điểm trường trong buổi<select data-f="siteStrict">${[['on','Tối đa 1 lần, không đổi khi dạy kín buổi'],['off','Không giới hạn']].map(([v,l])=>`<option value="${v}" ${(S.siteStrict==='off'?'off':'on')===v?'selected':''}>${l}</option>`).join('')}</select></label><label title="Cần khai 'Ra chơi sau tiết' ở trên. Chạy qua giờ ra chơi được tính như 1 tiết trống để di chuyển">GV chạy điểm trong giờ ra chơi<select data-f="brkTravel">${[['soft','Cho phép, hạn chế tối đa'],['off','Không cho phép']].map(([v,l])=>`<option value="${v}" ${(S.brkTravel==='off'?'off':'soft')===v?'selected':''}>${l}</option>`).join('')}</select></label><label>Thời gian di chuyển khi dạy trường khác (tiết)<input type="number" min="0" max="3" data-f="extGap" value="${S.extGap==null?1:S.extGap}"></label></div></div><div class="kg g3"><div class="kgh"><span class="kgi">3</span>Lớp và môn học</div><div class="kgb"><label>Tối đa môn nặng/ngày của lớp<input type="number" min="0" max="8" placeholder="không xét" data-f="heavyMax" value="${S.heavyMax||''}" title="Đánh dấu môn nặng ở bảng Môn học"></label><label title="Tính theo số MÔN nặng học liền nhau trong buổi. Ví dụ 2: Toán + Văn + Anh liền nhau là không nên; 2 tiết Toán + 2 tiết Văn vẫn được (2 môn). 0 = không xét">Tối đa môn nặng học liền nhau<input type="number" min="0" max="5" data-f="heavyRunM" value="${S.heavyRunM==null||S.heavyRunM===''?2:S.heavyRunM}"></label><label title="Tiết đôi tính là 1 lần. Môn nào cần học 2 lần/ngày thì ghi riêng 'Tối đa lần/ngày' ở trang Môn học">Một môn học nhiều lần (trừ tiết đôi)<select data-f="repMode">${[['ses','Không cùng buổi (cùng ngày khác buổi được, cố tránh)'],['day','Không cùng ngày'],['off','Không xét']].map(([v,l])=>`<option value="${v}" ${(S.repMode==='day'||S.repMode==='off'?S.repMode:'ses')===v?'selected':''}>${l}</option>`).join('')}</select></label><label title="Chỉ dùng khi không còn cách xếp nào khác">Hết cách thì cho ngoại lệ<select data-f="excPref">${[['adj','Ưu tiên học 2 tiết liền trong buổi'],['pm','Ưu tiên chuyển sang trái buổi']].map(([v,l])=>`<option value="${v}" ${(S.excPref==='pm'?'pm':'adj')===v?'selected':''}>${l}</option>`).join('')}</select></label></div></div><div class="kg g4"><div class="kgh"><span class="kgi">4</span>Tiết đôi và giờ ra chơi</div><div class="kgb"><label title="Ví dụ ra chơi sau tiết 2: tiết đôi 2–3 bị chia bởi giờ ra chơi">Tiết đôi qua giờ ra chơi<select data-f="brkMode">${[['soft','Hạn chế (hết cách vẫn xếp)'],['hard','Không cho phép']].map(([v,l])=>`<option value="${v}" ${(S.brkMode==='hard'?'hard':'soft')===v?'selected':''}>${l}</option>`).join('')}</select></label><label title="Chỉ các môn này mới tránh tiết đôi vắt qua giờ ra chơi; môn khác xếp tiết đôi bình thường. Cách nhau dấu phẩy">Môn tránh tiết đôi qua ra chơi<input data-f="brkSubj" value="${esc(S.brkSubj==null?'Ngữ văn':S.brkSubj)}" placeholder="vd Ngữ văn" style="width:170px"></label></div></div><div class="kg g5"><div class="kgh"><span class="kgi">5</span>Cách xếp</div><p class="kgn">Xếp nhiều phương án lâu hơn nhưng kết quả ổn định hơn.</p><div class="kgb"><label title="Mỗi lần xếp cho ra một phương án khác nhau. Xếp nhiều phương án rồi giữ phương án tốt nhất (ít buổi 1 tiết, đủ ngày nghỉ, ít chạy điểm…) cho kết quả ổn định hơn là kéo dài thời gian một lần xếp">Số phương án thử khi xếp mới<select data-f="tries">${[['1','1 (khoảng 2 phút)'],['2','2 (khoảng 4 phút)'],['3','3 (khoảng 6 phút)'],['5','5 (khoảng 10 phút)']].map(([v,l])=>`<option value="${v}" ${String(S.tries||3)===v?'selected':''}>${l}</option>`).join('')}</select></label><label>Thời gian tối ưu sau khi xếp<select data-f="optSec">${[['0','Tự động'],['10','10 giây'],['30','30 giây'],['60','1 phút'],['120','2 phút'],['300','5 phút']].map(([v,l])=>`<option value="${v}" ${String(S.optSec||0)===v?'selected':''}>${l}</option>`).join('')}</select></label></div></div></div></section>
 <section class="panel"><h2>Buổi phụ của lớp 2 buổi</h2><p class="hint">Áp dụng cho lớp 2 buổi đã chọn "Sáng chính, chiều phụ" hoặc "Chiều chính, sáng phụ" (trang Lớp). "Không học" là bắt buộc; "Hạn chế" là cố tránh, chỉ xếp vào khi hết cách. Môn ngoại lệ không bị "hạn chế", ví dụ GDTC tiết đôi được xếp tiết 1–4 buổi sáng, tiết 2–5 buổi chiều. Chương trình tránh buổi trái buổi chỉ có 1 tiết, dồn vào ít buổi nhất (thường 2 buổi), và lấy tiết đơn của môn trái buổi (Âm nhạc, Mĩ thuật, GDĐP, Khmer…) lấp chỗ trống buổi chính. GVCN được ưu tiên xếp dạy vào buổi có chào cờ, SHL.</p>
 ${(()=>{const R=S.subRule||{S:{},C:{}};return `<div class="srgrid"><span></span><span class="srh">Không học tiết<em>bắt buộc</em></span><span class="srh">Hạn chế tiết<em>cố tránh, hết cách mới xếp</em></span>
 <span class="srn am">Sáng phụ<small>lớp học chiều chính</small></span><input data-f="srSno" value="${esc((R.S||{}).no||'')}" placeholder="vd 5"><input data-f="srSsoft" value="${esc((R.S||{}).soft||'')}" placeholder="vd 1">
@@ -1966,7 +2029,9 @@ function buildMauXlsx(m,from){
 /* m: mô hình cần xuất (TKB hiện tại hoặc bản đã chốt); from: ngày áp dụng */
 function exportMau(m,from,label){m=m||model();if(!TKB.stats(m).placed)return toast('Chưa có kết quả xếp để xuất');
   const b=buildMauXlsx(m,from),i=info(),slug=s=>String(s).normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/đ/g,'d').replace(/Đ/g,'D').replace(/[^\w]+/g,'_').replace(/^_|_$/g,'');
-  const lb=slug(label||(i.term||'')+(i.year?' '+i.year:'')),nm=(/^TKB/i.test(lb)?'':'TKB_')+lb+(from?'_'+slug(dmy(from)):'')+'.xlsx';
+  const now=new Date(),p2=x=>String(x).padStart(2,'0'),stamp=p2(now.getDate())+'-'+p2(now.getMonth()+1)+'_'+p2(now.getHours())+'h'+p2(now.getMinutes());
+  const lb=slug(label||(i.term||'')+(i.year?' '+i.year:'')),nm=(/^TKB/i.test(lb)?'':'TKB_')+lb+(label?(from?'_'+slug(dmy(from)):''):'_moi-nhat_'+stamp)+'.xlsx';
+  if(!label){S.meta=S.meta||{};S.meta.lastMau=Date.now();save();setTimeout(render,0);}
   const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=nm;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},1000);
   toast('Đã tải '+nm+' (4 sheet: TKB lớp sáng, TKB lớp chiều, TKB lớp, TKB giáo viên)');}
 function verModel(v){return TKB.build(Object.assign({},S,{result:{pos:JSON.parse(JSON.stringify(v.pos))}}));}
@@ -2237,17 +2302,25 @@ function kpiHTML(m,st){
   h+=k(st.lone1.length,'Buổi chỉ dạy 1 tiết','đến trường dạy 1 tiết rồi về',st.lone1.length>15?'warn':'info');
   h+=k(st.tGap.total,'Tiết trống của GV','GV ngồi chờ giữa các tiết','info');
   if(m.goGroups&&m.goGroups.length){const gm=st.goMis||[],n=gm.reduce((x,o)=>x+o.ab.length,0);h+=k(n,'Buổi lệch của GV đi cùng',n?[...new Set(gm.flatMap(o=>o.mem))].slice(0,3).map(t=>esc(m.teachers[t].name)).join(', '):'mọi nhóm đều đi cùng buổi',n?'warn':'ok');}
-  if(m.nSite>1){h+=k(st.movesIn,'Lần chạy điểm trong buổi','đi từ điểm này sang điểm kia','info');
+  if(st.cn&&st.cn.length){const c=st.cn,no=c.filter(o=>o.d===99),adj=c.filter(o=>o.d===1).length,g1=c.filter(o=>o.d>1&&o.d<99).length;
+   h+=k((c.length-no.length)+'/'+c.length,'GVCN có dạy buổi chào cờ, SHL',no.length?'chưa dạy: '+[...new Set(no.map(o=>m.teachers[o.t].name))].slice(0,3).map(esc).join(', ')+(no.length>3?'…':''):'sát tiết '+adj+', cách 1 tiết '+g1,no.length?(st.cnMode==='req'?'bad':'warn'):'ok');}
+ if(m.nSite>1){h+=k(st.movesIn,'Lần chạy điểm trong buổi','đi từ điểm này sang điểm kia','info');
     h+=k((st.siteBad||[]).length,'Vi phạm đổi điểm','đổi quá 1 lần, dạy kín buổi vẫn chạy',z((st.siteBad||[]).length,'bad'));}
   return h+'</div>';
 }
+/* Phạm vi xếp: cả 2 buổi (mặc định), chỉ buổi phụ, chỉ buổi chính */
+function scopeSel(m){const sc=S.scope||'all',hasSub=m.classes.some(c=>c.pmOnly);
+  return `<label title="Chỉ buổi phụ: giữ nguyên mọi tiết buổi chính, chỉ xếp lại các tiết trái buổi. Chỉ buổi chính: ngược lại. Áp dụng cho Xếp mới, Xếp tiếp, Dồn lịch, Tự xếp vào chỗ tốt nhất; kéo thả bằng tay vẫn tự do.">Phạm vi xếp<select data-f="scope" ${solving?'disabled':''}>${[['all','Cả 2 buổi'],['sub','Chỉ buổi phụ (giữ nguyên buổi chính)'],['main','Chỉ buổi chính (giữ nguyên buổi phụ)']].map(([v,l])=>`<option value="${v}" ${sc===v?'selected':''} ${v!=='all'&&!hasSub&&sc!==v?'disabled':''}>${l}</option>`).join('')}</select></label>`;}
+function scopeNote(m){const sc=S.scope||'all';if(sc==='all')return '';const r=TKB.scopeInfo(m,sc),nm=sc==='sub'?'buổi phụ':'buổi chính',kp=sc==='sub'?'buổi chính':'buổi phụ';
+  if(!m.classes.some(c=>c.pmOnly))return `<div class="msg warn">Chưa có lớp 2 buổi nào đặt buổi chính/buổi phụ (trang Lớp), nên phạm vi "Chỉ ${nm}" không có tiết nào để xếp. Chọn lại "Cả 2 buổi".</div>`;
+  return `<div class="msg ${sc==='sub'?'ok':'warn'}"><b>Đang xếp riêng ${nm}:</b> ${r.fixed} lần xếp ở ${kp} được giữ nguyên chỗ; phần mềm chỉ xếp, dời ${r.free} lần xếp ở ${nm}.${r.un?` ${r.un} lần xếp ${kp} chưa vào lịch sẽ để nguyên (đổi về "Cả 2 buổi" hoặc kéo tay để xếp).`:''} Kéo thả bằng tay vẫn đặt được mọi chỗ.</div>`;}
 function pSolve(){
   const m=model(),pc=TKB.precheck(m),st=TKB.stats(m);
   const errs=pc.filter(x=>x.lv==='err'),warns=pc.filter(x=>x.lv==='warn');
   let h=`<section class="panel"><h2>Xếp thời khóa biểu</h2>`;
   if(!m.units.length)return h+`<p class="hint">Chưa có tiết nào để xếp. Hãy dán phân công ở trang Phân công trước.</p></section>`;
-  h+=`<div class="form" style="align-items:center"><div><div class="big">${st.placed}/${st.total}</div><div class="hint" style="margin:4px 0 0">lần xếp đã vào lịch (tiết đôi tính 1 lần)</div></div>
-<div class="row" style="margin:0">${solving&&curWorker?`<button class="danger" data-act="solveStop" ${wkStopping?'disabled':''} title="Dừng ngay, giữ phương án tốt nhất đã tìm được">${wkStopping?'Đang dừng…':'Dừng, lấy kết quả tốt nhất'}</button>`:''}<button data-act="solveNew" ${solving?'disabled':''}>Xếp mới từ đầu</button><button class="ghost" data-act="solveMore" ${solving||!st.placed?'disabled':''}>Xếp tiếp phần còn thiếu</button><button class="ghost" data-act="compactMore" ${solving||!st.placed?'disabled':''} title="Chạy thêm khoảng 12 giây để dồn lịch GV gọn hơn, giữ nguyên các ràng buộc">Dồn lịch GV thêm</button><button class="danger" data-act="clearRes" ${solving||!st.placed?'disabled':''}>Xóa kết quả</button></div></div>
+  h+=scopeNote(m)+`<div class="form" style="align-items:center"><div><div class="big">${st.placed}/${st.total}</div><div class="hint" style="margin:4px 0 0">lần xếp đã vào lịch (tiết đôi tính 1 lần)</div></div>
+<div class="row" style="margin:0">${scopeSel(m)}${solving&&curWorker?`<button class="danger" data-act="solveStop" ${wkStopping?'disabled':''} title="Dừng ngay, giữ phương án tốt nhất đã tìm được">${wkStopping?'Đang dừng…':'Dừng, lấy kết quả tốt nhất'}</button>`:''}<button data-act="solveNew" ${solving?'disabled':''}>Xếp mới từ đầu</button><button class="ghost" data-act="solveMore" ${solving||!st.placed?'disabled':''}>Xếp tiếp phần còn thiếu</button><button class="ghost" data-act="compactMore" ${solving||!st.placed?'disabled':''} title="Chạy thêm khoảng 12 giây để dồn lịch GV gọn hơn, giữ nguyên các ràng buộc">Dồn lịch GV thêm</button><button class="danger" data-act="clearRes" ${solving||!st.placed?'disabled':''}>Xóa kết quả</button>${st.placed&&!solving?expNewBtn():''}</div></div>
 <div class="bar"><div id="pbar" style="width:${st.total?Math.round(st.placed/st.total*100):0}%"></div></div><div id="ptext" class="hint">${solving?'Đang xếp…':st.placed===st.total?'Đã xếp đủ. Mỗi lần bấm "Xếp mới từ đầu" sẽ ra một phương án khác.':'Xếp mới có thể mất từ vài giây đến 1–2 phút với trường lớn.'}</div>`;
   if(st.placed)h+=kpiHTML(m,st);
   h+='<div class="notes">';
@@ -2267,7 +2340,7 @@ function pSolve(){
     if(one.length)h+=`<div class="msg warn">${one.length} lớp còn buổi trái buổi chỉ có 1 tiết: ${one.slice(0,10).map(x=>esc(m.classes[x.c].name)).join(', ')}${one.length>10?'…':''}. Bấm "Dồn lịch GV thêm" vài lần, hoặc mở lớp để kéo tiết đó vào buổi chính.</div>`;
     if(ex.length)h+=`<p class="hint">${ex.length} lớp phải học trái buổi nhiều hơn số buổi tối thiểu (lịch GV chật): ${ex.slice(0,10).map(x=>esc(m.classes[x.c].name)+' '+x.used+' buổi').join(', ')}${ex.length>10?'…':''}.</p>`;}
   if(st.placed&&st.mainEmpty.length)h+=`<div class="msg warn">${st.mainEmpty.length} lớp còn ô trống ở buổi chính: ${st.mainEmpty.slice(0,10).map(c=>esc(m.classes[c].name)).join(', ')}. Bấm "Dồn lịch GV thêm" hoặc mở lớp để kéo môn trái buổi (Âm nhạc, Mĩ thuật, GDĐP, Khmer…) vào.</div>`;
-  if(st.placed&&st.gvLone.length)h+=`<p class="hint">${st.gvLone.length} buổi GVCN chỉ đến dự chào cờ/SHL mà không có tiết dạy: ${[...new Set(st.gvLone.map(x=>m.teachers[x.t].name))].slice(0,8).map(esc).join(', ')}.</p>`;
+  if(st.placed&&st.gvLone.length)h+=`<div class="msg ${st.cnMode==='req'?'warn':'info'}">${st.gvLone.length} buổi GVCN chỉ đến dự chào cờ/SHL mà không có tiết dạy: ${st.gvLone.map(x=>esc(m.teachers[x.t].name)+' ('+DAYS[x.ds>>1]+' '+SES[x.ds&1].toLowerCase()+')').slice(0,8).join(', ')}.${st.cnMode==='req'?' Bấm "Dồn lịch GV thêm", hoặc mở trang Xem và chỉnh, chọn 1 tiết của GV đó rồi kéo vào ô sát tiết chào cờ/SHL (ô có viền vàng).':''}</div>`;
   if(st.placed&&st.grp.length){const ok=st.grp.filter(x=>x.ok==='ses'),sl=st.grp.filter(x=>x.ok==='slot'),no=st.grp.filter(x=>x.ok==='none');
     h+=`<div class="msg ${no.length?'warn':'ok'}">Tổ chuyên môn: ${ok.map(x=>esc(m.groups[x.g].name)+' nghỉ chung '+DAYS[x.ds>>1]+' '+SES[x.ds&1].toLowerCase()).join('; ')}${sl.length?(ok.length?'; ':'')+sl.map(x=>{const ds=Math.floor(x.sl/m.P);return esc(m.groups[x.g].name)+' chỉ trống chung tiết '+(x.sl%m.P+1)+' '+SES[ds&1].toLowerCase()+' '+DAYS[ds>>1];}).join('; '):''}${no.length?'. Không có giờ trống chung: '+no.map(x=>esc(m.groups[x.g].name)).join(', '):''}.</div>`;}
   if(st.placed&&st.brkHit)h+=`<p class="hint">${st.brkHit} tiết đôi ${esc(S.brkSubj==null?'Ngữ văn':S.brkSubj)} phải xếp qua giờ ra chơi vì không còn chỗ khác (vẫn là 2 tiết liền nhau trong buổi).</p>`;
@@ -2305,9 +2378,9 @@ function pViewCore(){
   const m=model();
   if(!m.units.length)return `<section class="panel"><p class="hint">Chưa có dữ liệu. Hãy nhập phân công và xếp TKB trước.</p></section>`;
   view.cls=Math.min(view.cls,m.classes.length-1);view.tch=Math.min(view.tch,m.teachers.length-1);
-  const NS=m.NS,P=m.P,sel=view.sel>=0?m.units[view.sel]:null,tg=sel?TKB.targets(m,sel):null;if(tg&&m.pos[sel.id]>=0)tg.delete(m.pos[sel.id]);
+  const NS=m.NS,P=m.P,sel=view.sel>=0?m.units[view.sel]:null,tg=sel?TKB.targets(m,sel):null;if(tg&&m.pos[sel.id]>=0)tg.delete(m.pos[sel.id]); const cnA=cnAdj(m,sel),mk=(sl,occ)=>sel?dragMark(m,sel,sl,occ):null,mkc=x=>x?MKC[x.k]||'':'',cnc=sl=>cnA.has(sl)?' tcn':'';
   let h=`<section class="panel noprint"><div class="row" style="margin:0">
-<div class="seg">${MODES.map(([k,l])=>`<button class="${view.mode===k?'on':''}" data-act="mode" data-k="${k}">${l}</button>`).join('')}</div>`;
+<div class="seg">${MODES.map(([k,l])=>`<button class="${view.mode===k?'on':''}" data-act="mode" data-k="${k}">${l}</button>`).join('')}</div>${expNewBtn()}`;
   if(view.mode==='class')h+=`<select data-f="vCls" aria-label="Chọn lớp">${m.classes.map((c,i)=>`<option value="${i}" ${i===view.cls?'selected':''}>${esc(c.name)} – ${esc(m.sites[c.site]||'')}</option>`).join('')}</select>`;
   if(view.mode==='class'||view.mode==='teacher')h+=findBox(m);
   if(view.mode==='teacher'){const by=m.nSite>1?TKB.moves(m).by:[];h+=`<select data-f="vTch" aria-label="Chọn giáo viên">${m.teachers.map((t,i)=>`<option value="${i}" ${i===view.tch?'selected':''}>${esc(t.name)}${by[i]?' (chạy '+by[i]+' lần)':''}</option>`).join('')}</select>`;}
@@ -2318,9 +2391,9 @@ function pViewCore(){
   h+=`<button class="ghost" data-act="print">In trang này</button><button class="ghost" data-act="tab" data-k="export">Xuất Excel, in theo lớp, GV, buổi…</button></div></section>`;
   if(sel){const placed=m.pos[sel.id]>=0;
     h+=`<div class="selbar noprint"><span>Đang chọn: <b>${esc(m.subjects[sel.m].name)}${sel.len===2?' (2 tiết)':''}</b> lớp ${esc(m.classes[sel.c].name)}, GV ${esc(m.teachers[sel.t].name)}${placed?', '+DAYS[Math.floor(m.pos[sel.id]/P)>>1]+' '+SES[Math.floor(m.pos[sel.id]/P)&1].toLowerCase()+' tiết '+(m.pos[sel.id]%P+1):', chưa xếp'}${sel.pinned?' · đã ghim':''}</span>
-${placed?`<button class="ghost" data-act="pushOut">Gỡ ra khỏi lịch</button><button class="ghost" data-act="pinTog">${sel.pinned?'Bỏ ghim':'Ghim tiết này'}</button>`:`<button data-act="cx">Tự xếp vào chỗ tốt nhất</button>`}<button class="ghost" data-act="unsel">Bỏ chọn</button><span class="hint" style="margin:0">${tg.size} ô chuyển tới được</span></div>`;}
-  const unitCell=(id,sl,withClass)=>{const u=m.units[id];const cls='sj'+(m.pos[id]!==sl?' cont':'')+(id===view.sel?' sel':'')+(tg&&tg.has(sl)?' tgt':'')+(u.pinned&&m.pos[id]===sl?' pin':'');
-    return{cls,html:withClass?`<b>${esc(m.classes[u.c].name)}</b><span>${esc(m.subjects[u.m].name)}${m.nSite>1?' · '+esc(m.sites[u.site]):''}</span>`:`<b>${esc(m.subjects[u.m].name)}</b><span>${esc(m.teachers[u.t].name)}</span>`,attrs:`style="--h:${hueOf(m.subjects[u.m].name)}" data-act="cell" data-s="${sl}" data-u="${id}" draggable="true" tabindex="0"`};};
+${placed?`<button class="ghost" data-act="pushOut">Gỡ ra khỏi lịch</button><button class="ghost" data-act="pinTog">${sel.pinned?'Bỏ ghim':'Ghim tiết này'}</button>`:`<button data-act="cx">Tự xếp vào chỗ tốt nhất</button>`}<button class="ghost" data-act="unsel">Bỏ chọn</button><span class="hint" style="margin:0">${tg.size} ô trống thả vào được · rê chuột vào ô để xem lý do</span><div class="dleg"><span><i class="lg ok"></i>Thả vào được</span><span><i class="lg sw"></i>Đổi chỗ được</span><span><i class="lg tr"></i>Có thể đổi dây chuyền (rê chuột để kiểm tra)</span><span><i class="lg ch"></i>Đổi dây chuyền được</span><span><i class="lg no"></i>Không được (rê chuột xem lý do)</span><span><i class="lg x"></i>Chuyển sang buổi kia</span>${cnA.size?'<span><i class="lg cn"></i>Sát tiết chào cờ/SHL của GVCN</span>':''}</div></div>`;}
+  const unitCell=(id,sl,withClass)=>{const u=m.units[id];const x=mk(sl,id);const cls='sj'+(m.pos[id]!==sl?' cont':'')+(id===view.sel?' sel':'')+mkc(x)+cnc(sl)+(u.pinned&&m.pos[id]===sl?' pin':'');
+    return{cls,html:withClass?`<b>${esc(m.classes[u.c].name)}</b><span>${esc(m.subjects[u.m].name)}${m.nSite>1?' · '+esc(m.sites[u.site]):''}</span>`:`<b>${esc(m.subjects[u.m].name)}</b><span>${esc(m.teachers[u.t].name)}</span>`,attrs:`style="--h:${hueOf(m.subjects[u.m].name)}" data-act="cell" data-s="${sl}" data-u="${id}" draggable="true" tabindex="0" ${mkAttr(x,cnA,sl)}`};};
   if(view.mode==='class'){
     const ci=view.cls,cl=m.classes[ci];
     h+=`<section class="panel"><h2>Lớp ${esc(cl.name)} <span class="hint" style="font-weight:400">${esc(m.sites[cl.site]||'')}${cl.room?', phòng '+esc(cl.room):''}, ${cl.ses==='S'?'học sáng':cl.ses==='C'?'học chiều':'học 2 buổi'}</span></h2>
@@ -2329,7 +2402,7 @@ ${placed?`<button class="ghost" data-act="pushOut">Gỡ ra khỏi lịch</button
     h+=gridHTML(sessionsOf(cl.ses),(d,s,p)=>{const sl=(d*2+s)*P+p,lk=m.lockLabel[ci].get(sl);
       if(lk)return{cls:'lockc',html:esc(lk),attrs:view.lockMode?`data-act="cell" data-s="${sl}" tabindex="0"`:''};const id=m.cg[ci*NS+sl];
       if(id<0&&cl.off&&cl.off.has(sl))return{cls:'lockc',html:'<span>Không học</span>'};
-      if(id>=0)return unitCell(id,sl,false);return{cls:tg&&tg.has(sl)?'tgt':'',attrs:`data-act="cell" data-s="${sl}" tabindex="0"`};});
+      if(id>=0)return unitCell(id,sl,false);{const x=mk(sl,-1);return{cls:mkc(x).trim()+cnc(sl),attrs:`data-act="cell" data-s="${sl}" tabindex="0" ${mkAttr(x,cnA,sl)}`};}});
     const un=m.units.filter(u=>u.c===ci&&m.pos[u.id]<0);
     if(un.length)h+=`<div class="noprint"><h3 style="margin-top:14px">Chưa xếp (${un.length})</h3><div class="chips">${un.map(u=>`<button class="chip ${u.id===view.sel?'sel':''}" data-act="pick" data-i="${u.id}">${esc(m.subjects[u.m].name)}${u.len===2?' ×2':''} – ${esc(short(m.teachers[u.t].name))}</button>`).join('')}</div></div>`;
     h+=`</section>`;
@@ -2343,8 +2416,8 @@ ${placed?`<button class="ghost" data-act="pushOut">Gỡ ra khỏi lịch</button
       if(t.ext.has(sl))return{cls:'busyc',html:'<b>Trường khác</b>'};
       if(t.extNear.has(sl))return{cls:'lockc',html:'Di chuyển'};
       if(t.busy.has(sl))return{cls:'busyc',html:'Bận',attrs:view.tBusy?`data-act="cell" data-s="${sl}" tabindex="0"`:''};   // đang đánh dấu GV bận: bấm để bỏ
-      if(t.pref.has(sl))return{cls:(t.prefHard?'lockc':'')+(tg&&tg.has(sl)?' tgt':''),html:t.prefHard?'Không dạy':'<span>Hạn chế</span>',attrs:t.prefHard?'':`data-act="cell" data-s="${sl}" tabindex="0"`};
-      return{cls:tg&&tg.has(sl)?'tgt':'',attrs:`data-act="cell" data-s="${sl}" tabindex="0"`};});
+      if(t.pref.has(sl))return{cls:(t.prefHard?'lockc':'')+(tg&&tg.has(sl)?' tgt':'')+cnc(sl),html:t.prefHard?'Không dạy':'<span>Hạn chế</span>',attrs:t.prefHard?'':`data-act="cell" data-s="${sl}" tabindex="0"`};
+      {const x=mk(sl,-1);return{cls:mkc(x).trim()+cnc(sl),attrs:`data-act="cell" data-s="${sl}" tabindex="0" ${mkAttr(x,cnA,sl)}`};}});
     const un=m.units.filter(u=>u.t===ti&&m.pos[u.id]<0);
     if(un.length)h+=`<div class="noprint"><h3 style="margin-top:14px">Chưa xếp (${un.length})</h3><div class="chips">${un.map(u=>`<button class="chip ${u.id===view.sel?'sel':''}" data-act="pick" data-i="${u.id}">${esc(m.classes[u.c].name)} ${esc(m.subjects[u.m].name)}${u.len===2?' ×2':''}</button>`).join('')}</div></div>`;
     h+=`</section>`;
@@ -2355,7 +2428,7 @@ ${placed?`<button class="ghost" data-act="pushOut">Gỡ ra khỏi lịch</button
     for(let r=0;r<m.nR;r++){const cap=m.cap[si*m.nR+r];
       h+=`<h3 style="margin-top:12px">${esc(m.roomTypes[r])} <span class="hint" style="font-weight:400">${cap===Infinity?'không giới hạn số phòng':cap+' phòng'}</span></h3>`;
       h+=gridHTML([0,1].filter(s=>S.per[s]>0),(d,s,p)=>{const sl=(d*2+s)*P+p,L=m.roomList[(si*m.nR+r)*NS+sl];if(!L.length)return{};
-        return{cls:'sj'+(cap!==Infinity&&L.length>=cap?' full':''),attrs:`style="--h:${hueOf(m.subjects[m.units[L[0]].m].name)}"`,html:`<b>${L.length}${cap===Infinity?'':'/'+cap}</b><span>${L.map(x=>esc(m.classes[m.units[x].c].name)).join(', ')}</span>`};});}
+        return{cls:'sj'+(cap!==Infinity&&L.length>=cap?' full':''),attrs:`style="--h:${hueOf(m.subjects[m.units[L[0]].m].name)}"`,html:`<b>${L.length}${cap===Infinity?'':'/'+cap}</b><span>${L.map(x=>esc(m.classes[m.units[x].c].name)+' – '+esc(m.teachers[m.units[x].t].name)).join('<br>')}</span>`};});}
     h+=`<p class="hint" style="margin-top:8px">Ô viền đỏ là tiết đã dùng hết phòng.</p></section>`;
   }else{
     const s=view.ses;const list=m.classes.map((c,i)=>[c,i]).filter(([c])=>TKB.sesList(c.ses).includes(s)).sort((a,b)=>a[0].site-b[0].site||a[0].name.localeCompare(b[0].name,'vi',{numeric:true}));
@@ -2506,10 +2579,10 @@ td.n{text-align:center}.kp td{width:25%}.kp td b{font-size:15px}ul{margin:4px 0;
 <script>window.onload=()=>setTimeout(()=>window.print(),300)<\/script></body></html>`;}
 function openReport(){const h=bghHTML();if(!h)return toast('Chưa có kết quả xếp. Hãy xếp TKB trước');const w=window.open('','_blank');if(!w){download('Bao_cao_kiem_tra_TKB.html',h,'text/html');return toast('Trình duyệt chặn cửa sổ mới: đã tải báo cáo về, mở file để in');}w.document.open();w.document.write(h);w.document.close();}
 const pageStart=Date.now();
-window.addEventListener('beforeunload',e=>{const me=S.meta||{},lf=me.lastFile?Date.parse(me.lastFile):0,r=S.runs&&S.runs[0];if(r&&r.time>pageStart&&r.time>lf){e.preventDefault();e.returnValue='';}});
+window.addEventListener('beforeunload',e=>{const me=S.meta||{},lf=me.lastFile?Date.parse(me.lastFile):0,r=S.runs&&S.runs[0];if((r&&r.time>pageStart&&r.time>lf)||((me.lastEdit||0)>pageStart&&(me.lastEdit||0)>(me.lastMau||0)&&(me.lastEdit||0)>lf)){e.preventDefault();e.returnValue='';}});
 /* ---------- Chỉnh tay ---------- */
 function snapshot(){hist.push(JSON.stringify({r:S.result,p:S.pinned||{}}));if(hist.length>40)hist.shift();}
-function commit(){S.result=TKB.exportPos(M);save();}
+function commit(){S.result=TKB.exportPos(M);S.meta=S.meta||{};S.meta.lastEdit=Date.now();save();}
 function teacherMsg(m,ti){const t=m.teachers[ti],P=m.P,NS=m.NS;let out='TKB của '+t.name+':\n';let any=false;
   for(let d=0;d<S.days;d++){const parts=[];for(const s of [0,1])for(let p=0;p<S.per[s];p++){const sl0=(d*2+s)*P+p,id=m.tg[ti*NS+sl0];if(id<0&&t.fixed.has(sl0)){parts.push(SES[s]+' T'+(p+1)+' '+t.fixed.get(sl0));continue;}if(id<0||m.pos[id]!==sl0)continue;const u=m.units[id];
       parts.push(SES[s]+' T'+(p+1)+(u.len===2?'-'+(p+2):'')+' '+m.classes[u.c].name+' '+m.subjects[u.m].name+(m.nSite>1?' ('+m.sites[u.site]+')':''));}
@@ -2527,6 +2600,32 @@ function lockCell(sl){
   const had=m.cg[view.cls*m.NS+sl]>=0;snapshot();own[k]={l:l.trim(),g};changed();render();
   toast(had?'Đã khóa. Tiết đang ở ô này chuyển sang danh sách chưa xếp, bấm "Xếp tiếp" để xếp lại.':'Đã khóa cứng ô này');});
 }
+/* Nút xuất TKB mới nhất (Excel mẫu trường, 4 sheet): bấm bao nhiêu lần cũng được, tên file kèm ngày giờ */
+function expNewBtn(){const me=S.meta||{},r0=S.runs&&S.runs[0],dirty=Math.max(me.lastEdit||0,r0&&r0.time||0)>(me.lastMau||0);const t=me.lastMau?new Date(me.lastMau):null,p2=x=>String(x).padStart(2,'0');
+  return `<button class="expnew${dirty?' dirty':''}" data-act="exMau" title="Tải TKB hiện tại theo mẫu trường (TKB lớp sáng, lớp chiều, TKB lớp, TKB GV). Bấm lại sau mỗi lần chỉnh để có bản mới nhất.">⬇ Xuất TKB mới nhất${dirty?' <span class="xbadge">có chỉnh sửa chưa xuất</span>':t?' <span class="xok">đã xuất '+p2(t.getHours())+':'+p2(t.getMinutes())+'</span>':''}</button>`;}
+/* Kéo thả trực quan: đánh giá từng ô cho tiết đang chọn.
+   ok = chuyển thẳng được, swap = đổi chỗ thẳng được, try = đổi thẳng không được (bấm để thử đổi dây chuyền), no = không đặt được (kèm lý do) */
+function dragMark(m,u,sl,occ){if(!u||occ===u.id)return null;const pu=m.pos[u.id];
+  if(occ<0){if(pu>=0)TKB.remove(m,u);const ok=u.cands.includes(sl)&&TKB.feasible(m,u,sl),r=ok?[]:TKB.why(m,u,sl);if(pu>=0)TKB.place(m,u,pu);
+    if(ok)return{k:'ok',why:'Thả vào đây được'};const cl=m.classes[u.c];
+    if(cl.ses==='SC'&&cl.pmOnly&&u.ses&&(Math.floor(sl/m.P)&1)!==(u.ses==='S'?0:1)&&TKB.sesList(cl.ses).includes(Math.floor(sl/m.P)&1))return{k:'x',why:'Chuyển môn sang buổi kia (sẽ hỏi lại)'};
+    if(u.cands.includes(sl)&&!u.pinned){const B=new Set();for(let k=0;k<u.len;k++){const a=m.cg[u.c*m.NS+sl+k],b=m.tg[u.t*m.NS+sl+k];if(a>=0&&a!==u.id)B.add(a);if(b>=0&&b!==u.id)B.add(b);}
+      if(B.size&&B.size<=2&&[...B].every(v=>!m.units[v].pinned))return{k:'try',why:'Ô đang vướng ('+(r.join('; ')||'')+'): bấm thử để tìm cách đổi dây chuyền'};}
+    return{k:'no',why:'Không đặt được: '+(r.join('; ')||'ô không hợp lệ')};}
+  const v=m.units[occ];if(!v)return null;
+  if(v.len!==u.len)return{k:'try',why:'Khác độ dài (tiết đơn/tiết đôi): bấm thử để tìm cách đổi dây chuyền'};
+  const pv=m.pos[v.id];if(pv<0)return null;
+  if(pu>=0)TKB.remove(m,u);TKB.remove(m,v);let ok=u.cands.includes(pv)&&TKB.feasible(m,u,pv),r=[];
+  if(ok){TKB.place(m,u,pv);if(pu>=0&&!(v.cands.includes(pu)&&TKB.feasible(m,v,pu))){ok=false;r=TKB.why(m,v,pu).map(x=>m.subjects[v.m].name+': '+x);}TKB.remove(m,u);}
+  else r=TKB.why(m,u,pv);
+  if(pu>=0)TKB.place(m,u,pu);TKB.place(m,v,pv);
+  if(ok)return{k:'swap',why:pu>=0?'Đổi chỗ với '+m.subjects[v.m].name+' ('+m.teachers[v.t].name+')':'Đặt vào, '+m.subjects[v.m].name+' ra danh sách chưa xếp'};
+  return{k:'try',why:'Đổi thẳng không được ('+(r.join('; ')||'không hợp lệ')+'): bấm thử để tìm cách đổi dây chuyền'};}
+/* Ô sát tiết chào cờ/SHL của GVCN (GV của tiết đang chọn) */
+function cnAdj(m,u){const out=new Map();if(!u)return out;const P=m.P;m.teachers[u.t].fixed.forEach((lb,sl)=>{const ds=Math.floor(sl/P),q=sl%P,per=m.per[ds&1],nm=/^sinh ho/i.test(String(lb))?'SHL':String(lb).split(/\s+/).slice(0,2).join(' ').replace(/ \d.*$/,'');
+  [q-1,q+1].forEach(p=>{if(p>=0&&p<per)out.set(ds*P+p,'Sát '+nm);});});return out;}
+const MKC={ok:' tgt',swap:' tsw',try:' ttry',no:' tno',x:' tgtx'};
+function mkAttr(mk,cn,sl){const a=[];if(mk||(cn&&cn.has(sl)))a.push('title="'+esc((cn&&cn.has(sl)?cn.get(sl)+' của GVCN. ':'')+(mk?mk.why:''))+'"');if(cn&&cn.has(sl))a.push('data-cn="'+esc(cn.get(sl))+'"');return a.join(' ');}
 function cellClick(sl,g){
   const em=g==='t'?'teacher':g==='c'?'class':view.mode;
   if(view.tBusy&&em==='teacher'){const m=model(),t=S.teachers[view.tch];if(!t)return;
@@ -2609,14 +2708,19 @@ function crossMove(u,sl){
     if(w){TKB.remove(m2,w);if(w.cands.includes(freed)&&TKB.feasible(m2,w,freed))TKB.place(m2,w,freed);else TKB.place(m2,w,oldPos);}}
   commit();view.sel=-1;render();toast('Đã chuyển '+subj+' lớp '+cl.name+' sang '+word);
 }
+/* Rê chuột vào ô "thử đổi dây chuyền": tính thử ngay, báo được hay không */
+function chkTry(td){if(!td||!td.classList.contains('ttry')||view.sel<0||td.dataset.chk)return;td.dataset.chk='1';
+  const m=model(),u=m.units[view.sel],s=+td.dataset.s;if(!u)return;let pl=null;try{pl=chainPlan(m,u,s);}catch(x){pl=null;}
+  if(pl){pl.undo();td.classList.remove('ttry');td.classList.add('tch');td.title='Đổi dây chuyền được ('+pl.n+' tiết):\n'+pl.desc+'\nBấm để đổi.';}
+  else{td.classList.remove('ttry');td.classList.add('tno');td.title='Không đổi được, kể cả đổi dây chuyền. '+(td.title||'');}}
+document.addEventListener('mouseover',e=>{chkTry(e.target.closest&&e.target.closest('td.ttry'));});
 /* Kéo thả tiết học */
 let dragFrom=null;
 document.addEventListener('dragstart',e=>{const td=e.target.closest&&e.target.closest('td[data-u]');if(!td)return;
   const m=model(),id=+td.dataset.u,u=m.units[id];view.sel=id;dragFrom=id;try{e.dataTransfer.setData('text/plain',String(id));e.dataTransfer.effectAllowed='move';}catch(x){}
-  const tg=TKB.targets(m,u);tg.delete(m.pos[u.id]);const cl=m.classes[u.c];
-  document.querySelectorAll('td[data-s]').forEach(c=>{const s=+c.dataset.s;if(tg.has(s))c.classList.add('tgt');
-    else if(view.mode==='class'&&cl.ses==='SC'&&cl.pmOnly&&u.ses&&(Math.floor(s/m.P)&1)!==(u.ses==='S'?0:1)&&!c.dataset.u)c.classList.add('tgtx');});});
-document.addEventListener('dragover',e=>{const td=e.target.closest&&e.target.closest('td[data-s]');if(!td||dragFrom==null)return;e.preventDefault();
+  const cnA=cnAdj(m,u); document.querySelectorAll('td[data-s]').forEach(c=>{const s=+c.dataset.s;if(c.classList.contains('lockc')||c.classList.contains('busyc'))return;const x=dragMark(m,u,s,c.dataset.u!=null?+c.dataset.u:-1);
+  ['tgt','tsw','ttry','tno','tgtx','tch'].forEach(k=>c.classList.remove(k));delete c.dataset.chk;if(x){c.classList.add(MKC[x.k].trim());c.title=x.why;}if(cnA.has(s)){c.classList.add('tcn');c.dataset.cn=cnA.get(s);}});});
+document.addEventListener('dragover',e=>{const td=e.target.closest&&e.target.closest('td[data-s]');if(!td||dragFrom==null)return;e.preventDefault();chkTry(td);
   document.querySelectorAll('.dragover').forEach(x=>x.classList.remove('dragover'));td.classList.add('dragover');});
 document.addEventListener('drop',e=>{const td=e.target.closest&&e.target.closest('td[data-s]');if(!td||dragFrom==null)return;e.preventDefault();
   const s=+td.dataset.s;dragFrom=null;if(+td.dataset.u===view.sel){view.sel=-1;render();return;}cellClick(s,td.dataset.g);});
@@ -3305,7 +3409,7 @@ document.addEventListener('change',e=>{
     case 'minOff':S.minOff=+v;break;
     case 'offSesFb':S.offSesFb=+v;break;
     case 'optSec':S.optSec=+v;break;
-    case 'tries':S.tries=+v;break;
+    case 'tries':S.tries=+v;break; case 'scope':S.scope=v;break;
     case 'tMaxDays':S.teachers[i].maxDays=v?clamp(v,1,7):null;break;
     case 'tCmode':if(v)S.teachers[i].cmode=v;else delete S.teachers[i].cmode;break;
     case 'srEx':S.subRule=S.subRule||{S:{},C:{}};S.subRule.exempt=v.trim();break;
@@ -3329,7 +3433,7 @@ document.addEventListener('change',e=>{
     case 'tGapMode':S.tGapMode=v;break;
     case 'heavyMax':S.heavyMax=v?clamp(v,0,8):null;break;
     case 'heavyRunM':S.heavyRunM=v===''?2:clamp(v,0,5);break;
-    case 'link51':S.link51=v;delete S.noLink51;break;
+    case 'link51':S.link51=v;delete S.noLink51;break; case 'cnMode':S.cnMode=v;break;
     case 'extGap':S.extGap=clamp(v,0,3);break;
     case 'aS':S.assigns[i].ses=v;break;
     case 'brk0':S.brk=S.brk||[0,0];S.brk[0]=clamp(v,0,5);break;
